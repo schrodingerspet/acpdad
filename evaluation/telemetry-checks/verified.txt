@@ -1,0 +1,11 @@
+A scheduled, timely macro F1 %, scheduled macro recall % 18000 90.92 81.86
+B case, total, correct, added warnings clean 2304 2304 0
+B case, total, correct, added warnings lag4 2304 28 0
+B case, total, correct, added warnings lag16 2304 69 0
+B case, total, correct, added warnings offset+0.5 2304 256 0
+B case, total, correct, added warnings offset-0.5 2304 256 0
+B case, total, correct, added warnings offset+2 2304 259 0
+B case, total, correct, added warnings offset-2 2304 259 2
+B watchdog detected, active, outside [663, 1200, 108]
+C late start, replay labels, combined warnings [2640, 0, 54]
+PASS for selected ledger metrics only

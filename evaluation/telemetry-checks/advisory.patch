@@ -1,0 +1,119 @@
+--- /dev/null
++++ b/src/acpdad/sitl/advisory.py
+@@ -0,0 +1,23 @@
++"""Optional advisory channel for simulated telemetry. No vehicle commands."""
++import numpy as np
++from ..simulation import BASE
++from .adapter import UNSUPPORTED_FEATURES
++FIELDS=[k for k in BASE if k not in UNSUPPORTED_FEATURES]
++def vector(row):
++    return np.nan_to_num([float(row[k]) for k in FIELDS],nan=0.,posinf=0.,neginf=0.)
++def advise(label,score,limit):
++    unusual=score>limit
++    reason={'Replay':'Replay label. Compare position source times with attitude and inspect ordering.',
++            'FDI':'FDI label. Compare position altitude with HUD altitude and vertical motion.',
++            'DoS':'DoS label. Check arrival gaps and receiver logs before attribution.',
++            'Benign':'No supervised attack label.'}.get(label,'Prediction unavailable. Inspect receiver health.')
++    if unusual: reason+=' Unusual feature combination. Review the simulator trace.'
++    return dict(anomaly_score=float(score),anomaly_limit=float(limit),anomaly_warning=bool(unusual),
++                review_warning=bool(unusual or label!='Benign'),review_guidance=reason)
++class Advisory:
++    def __init__(self,path):
++        import joblib
++        self.model,self.limit,fields=joblib.load(path)
++        if fields!=FIELDS: raise ValueError('Wrong feature order')
++    def evaluate(self,row,label):
++        return advise(label,-self.model.score_samples([vector(row)])[0],self.limit)
+--- a/src/acpdad/sitl/capture.py
++++ b/src/acpdad/sitl/capture.py
+@@ -232,6 +232,7 @@
+             "run_id": self.run_id,
+             "relay": relay_state,
+             "ml_inference": {
++                **{k: latest_pred[k] for k in ("review_guidance", "review_warning", "anomaly_score", "anomaly_limit") if latest_pred and k in latest_pred},
+                 "latest_prediction": latest_pred.get("prediction") if latest_pred else "INITIALIZING",
+                 "confidence": latest_pred.get("confidence") if latest_pred else None,
+                 "stage": latest_pred.get("stage") if latest_pred else "awaiting_telemetry",
+--- a/src/acpdad/sitl/dashboard.py
++++ b/src/acpdad/sitl/dashboard.py
+@@ -45,7 +45,7 @@
+             elapsed_s = 0.0
+             if self.flight_start_ns is not None:
+                 elapsed_s = max(0.0, (time.monotonic_ns() - self.flight_start_ns) / 1e9)
+-            sim_elapsed_s = elapsed_s * 2.0  # SITL 2.0x speedup
++            sim_elapsed_s = elapsed_s
+             mins = int(sim_elapsed_s // 60)
+             secs = sim_elapsed_s % 60
+             ts = f"{mins:02d}:{secs:04.1f}"
+@@ -59,7 +59,7 @@
+ 
+         now_mono = time.monotonic_ns()
+         flight_elapsed_s = max(0.0, (now_mono - self.flight_start_ns) / 1e9) if self.flight_start_ns else 0.0
+-        sim_elapsed_s = flight_elapsed_s * 2.0
++        sim_elapsed_s = flight_elapsed_s
+ 
+         flight_status = state.get("flight_status", "INITIALIZING")
+         flight_mode = state.get("flight_mode", "GUIDED")
+@@ -88,7 +88,7 @@
+         t_main.add_row(
+             "Flight Status",
+             f"[{status_color}]{flight_status}[/{status_color}] ({armed_str}, Mode: {flight_mode})  |  "
+-            f"Elapsed: [bold]{sim_elapsed_s:.1f}s[/bold] sim ({flight_elapsed_s:.1f}s wall, 2.0x)  |  "
++            f"Elapsed: [bold]{sim_elapsed_s:.1f}s[/bold] host time  |  "
+             f"Lap: [bold]{lap}/2[/bold] (WP {wp}/8, {dist_wp:.1f}m)"
+         )
+ 
+@@ -98,7 +98,7 @@
+             f"Alt: [bold]{alt_m:.1f}m[/bold] AGL  |  "
+             f"Speed: [bold]{spd_mps:.1f}m/s[/bold]  |  "
+             f"Heading: [bold]{int(hdg_deg):03d}°[/bold]  |  "
+-            f"QGroundControl: [green]CONNECTED (127.0.0.1:14600)[/green]"
++            f"QGroundControl: connection unverified"
+         )
+ 
+         # Active Attack Injectors
+@@ -127,6 +127,14 @@
+         t_main.add_row("Attack Injectors", inj_summary)
+ 
+         # Genuine Live ML Prediction
++        if ml.get("review_guidance"):
++            status = {True: "REVIEW", False: "CLEAR"}.get(ml.get("review_warning"), "UNAVAILABLE")
++            if ml.get("is_stale"):
++                status = "STALE"
++            detail = ""
++            if "anomaly_score" in ml:
++                detail = f" IF {ml['anomaly_score']:.4f} / limit {ml['anomaly_limit']:.4f}"
++            t_main.add_row("Simulation review", status + detail + " | " + ml["review_guidance"])
+         pred = ml.get("latest_prediction", "INITIALIZING")
+         conf = ml.get("confidence")
+         conf_str = f"({conf*100:.1f}%)" if (conf is not None and conf > 0) else ""
+--- a/src/acpdad/sitl/detector.py
++++ b/src/acpdad/sitl/detector.py
+@@ -41,6 +41,12 @@
+                 self.checkpoint = pickle.load(f)
+         else:
+             self.checkpoint = load_checkpoint(self.model_dir)
++        import os
++        self.advisory = None
++        path = os.getenv("ACPDAD_ADVISORY")
++        if path and is_sitl:
++            from .advisory import Advisory
++            self.advisory = Advisory(path)
+         self.is_sitl = is_sitl
+         self.models = self.checkpoint["models"]
+         self.classes = list(self.checkpoint.get("classes", CLASSES))
+@@ -88,7 +94,14 @@
+         by_class = {str(name): (float(probabilities[class_order.index(name)]) if name in class_order else 0.0) for name in CLASSES}
+         prediction, confidence = self._event_label([by_class[name] for name in CLASSES], threshold, CLASSES)
+         residual = float(row.get("vertical_residual_m", math.nan))
++        extra = {}
++        if self.advisory is not None:
++            try:
++                extra = self.advisory.evaluate(row, prediction)
++            except Exception as exc:
++                extra = {"review_guidance": "Anomaly scoring unavailable: " + type(exc).__name__}
+         return {
++            **extra,
+             "run_id": row["run_id"],
+             "observation_id": row["observation_id"],
+             "arrival_time_ns": int(row["arrival_time_ns"]),

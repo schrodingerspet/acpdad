@@ -1,0 +1,52 @@
+ACPDAD | Automated same-workspace replication, no author sign-off
+Stage 1 | Archived ledger recomputation using the extracted verification kit
+A scheduled, timely macro F1 %, scheduled macro recall % 18000 90.92 81.86
+B case, total, correct, added warnings clean 2304 2304 0
+B case, total, correct, added warnings lag4 2304 28 0
+B case, total, correct, added warnings lag16 2304 69 0
+B case, total, correct, added warnings offset+0.5 2304 256 0
+B case, total, correct, added warnings offset-0.5 2304 256 0
+B case, total, correct, added warnings offset+2 2304 259 0
+B case, total, correct, added warnings offset-2 2304 259 2
+B watchdog detected, active, outside [663, 1200, 108]
+C late start, replay labels, combined warnings [2640, 0, 54]
+PASS for selected ledger metrics only
+Stage 2 | Frozen SITL offline inference, 12 primary 8 Hz recordings, 7 variants
+run00
+run02
+run04
+run06
+run08
+run10
+run12
+run14
+run16
+run18
+run20
+run22
+      case reference prediction  count
+     clean    Benign     Benign   2304
+     lag16    Replay     Benign   2235
+     lag16    Replay     Replay     69
+      lag4    Replay     Benign   2276
+      lag4    Replay     Replay     28
+offset+0.5       FDI     Benign   2048
+offset+0.5       FDI        FDI    256
+  offset+2       FDI     Benign   2045
+  offset+2       FDI        FDI    259
+offset-0.5       FDI     Benign   2048
+offset-0.5       FDI        FDI    256
+  offset-2       FDI     Benign   2045
+  offset-2       FDI        FDI    259
+         active_ticks detected_ticks  ... first_delay_ms       
+                  sum            sum  ...            max   mean
+case                                  ...                      
+clean               0              0  ...            NaN    NaN
+omission         1200            663  ...          450.0  447.5
+
+[2 rows x 6 columns]
+PASS | Regenerated predictions (decompressed), counts and timer identical to saved files.
+6d70d954c2ad1f08a069b9c9312e2c8fe6d09ed6a946f0d82bb0f977bc84d145  -
+Digest above covers uncompressed predictions.csv including header. No new flight capture, retraining, hardware validation or historical reconstruction.
+Environment | Python 3.12.16, scikit-learn 1.9.1, NumPy 2.5.4, pandas 2.3.3, pymavlink 2.4.50. Single BLAS/OMP thread.
+Frozen checkpoint SHA-256 matches both manifests | 3136fe66c123a51a38bea30ba502aeda8fdc3ae326fc5494bcef0393561698ac

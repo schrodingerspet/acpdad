@@ -1,0 +1,7 @@
+QGroundControl unavailable. No executable found in PATH or filesystem search. No graphical ground-station validation.
+Fresh local ArduCopter SITL on ground, 2x simulation speed, 15 s polling window. MAVProxy forwarded to three loopback pymavlink listeners after explicit 8 Hz request.
+14550 heartbeats 31 position messages 215
+14552 heartbeats 31 position messages 215
+14600 heartbeats 31 position messages 215
+Receiver decisions 215 combined warnings 1
+Loopback forwarding check passed. Port 14600 used a passive listener only. No live attacks or real vehicle.
