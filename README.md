@@ -7,10 +7,6 @@
 
 **ACPDAD** (Adaptive Cyber-Physical Drone Attack Detection) is a reproducible, dual-domain research framework for detecting cyber-physical and network attacks against unmanned aerial vehicles (UAVs). It provides both an isolated synthetic data and modeling pipeline and a real-time, Software-In-The-Loop (SITL) MAVLink telemetry detector integrated with ArduPilot.
 
-### SITL detector robustness evaluation
-
-[Offline evaluation and reproduction guide](evaluation/sitl-robustness/README.md). Includes 60 simulated flight recordings and tests of display noise, reordered telemetry, replay and altitude offsets. The evaluation reuses the ACPDAD mission controller and fits separate classifiers. Results apply to the recorded test conditions. The two core workflows below remain unchanged.
-
 ---
 
 ## 1. Project Overview & Two Core Workflows
