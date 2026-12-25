@@ -1,0 +1,4 @@
+/run-*/
+/.venv/
+__pycache__/
+!recordings/*.zip
